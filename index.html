@@ -1,0 +1,124 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GAME INSIDE Manager</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b0d13;color:#f4f4f5;font-family:Arial,sans-serif}
+header{padding:22px;background:#151925;border-bottom:1px solid #303546}
+h1{margin:0;color:#a78bfa;font-size:23px}
+header p,.muted{color:#9ca3af;font-size:13px}
+main{max-width:700px;margin:auto;padding:16px}
+.panel,.draft,.stat{background:#171c29;border:1px solid #303546;border-radius:13px;padding:15px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stat strong{display:block;font-size:25px;margin-top:8px}
+h2{font-size:17px;margin:24px 0 12px}
+input,textarea{width:100%;padding:12px;margin:7px 0;background:#0c101a;color:white;border:1px solid #343b4d;border-radius:9px;font:inherit}
+button{border:0;border-radius:9px;padding:12px;background:#7c3aed;color:white;font-weight:bold}
+.preview{margin-top:15px;padding:14px;background:#0c101a;border-radius:10px;white-space:pre-wrap;line-height:1.5}
+.draft{margin:12px 0}
+.actions{display:flex;gap:8px;margin-top:12px}
+.actions button{flex:1}
+.reject{background:#343b4d}
+</style>
+</head>
+<body>
+<header>
+<h1>GAME INSIDE</h1>
+<p>Панель управления игровым медиа</p>
+</header>
+<main>
+<div class="stats">
+<div class="stat"><span class="muted">Всего черновиков</span><strong id="total">0</strong></div>
+<div class="stat"><span class="muted">Одобрено</span><strong id="approved">0</strong></div>
+</div>
+
+<h2>Создать публикацию</h2>
+<div class="panel">
+<input id="headline" placeholder="Заголовок новости">
+<textarea id="body" rows="5" placeholder="Текст новости"></textarea>
+<label class="muted" for="newsDate">Дата публикации информации</label>
+<input id="newsDate" type="date">
+<input id="tags" placeholder="Хештеги, например: #GTA6 #Игры">
+<button onclick="addDraft()">Добавить черновик</button>
+
+<h2>Предпросмотр</h2>
+<div class="preview" id="preview">Здесь появится готовая публикация.</div>
+</div>
+
+<h2>Черновики</h2>
+<div id="drafts"></div>
+</main>
+
+<script>
+let drafts=JSON.parse(localStorage.getItem("gi_drafts")||"[]");
+const $=id=>document.getElementById(id);
+
+function formatDate(value){
+if(!value)return "Дата не указана";
+let d=new Date(value+"T12:00:00");
+return d.toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"});
+}
+
+function escapeHTML(s){
+return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function makePost(x){
+return x.title+"\n\n"+x.body+"\n\n📅 Информация от "+formatDate(x.date)+"\n\n"+x.tags;
+}
+
+function updatePreview(){
+$("preview").textContent=makePost({
+title:$("headline").value||"Заголовок новости",
+body:$("body").value||"Текст публикации",
+date:$("newsDate").value,
+tags:$("tags").value
+});
+}
+
+["headline","body","newsDate","tags"].forEach(id=>$(id).addEventListener("input",updatePreview));
+
+function save(){
+localStorage.setItem("gi_drafts",JSON.stringify(drafts));
+render();
+}
+
+function addDraft(){
+let title=$("headline").value.trim();
+let body=$("body").value.trim();
+if(!title||!body){alert("Заполни заголовок и текст");return}
+drafts.unshift({title,body,date:$("newsDate").value,tags:$("tags").value,status:"pending"});
+["headline","body","newsDate","tags"].forEach(id=>$(id).value="");
+updatePreview();
+save();
+}
+
+function decide(i,status){
+drafts[i].status=status;
+save();
+}
+
+function render(){
+$("total").textContent=drafts.length;
+$("approved").textContent=drafts.filter(x=>x.status==="approved").length;
+let pending=drafts.map((x,i)=>({x,i})).filter(v=>v.x.status==="pending");
+$("drafts").innerHTML=pending.length?pending.map(({x,i})=>`
+<div class="draft">
+<strong>${escapeHTML(x.title)}</strong>
+<p>${escapeHTML(x.body)}</p>
+<p class="muted">📅 Информация от ${escapeHTML(formatDate(x.date))}</p>
+<div class="actions">
+<button onclick="decide(${i},'approved')">Одобрить</button>
+<button class="reject" onclick="decide(${i},'rejected')">Отклонить</button>
+</div>
+</div>`).join(""):"<p class='muted'>Черновиков пока нет.</p>";
+}
+render();
+updatePreview();
+</script>
+</body>
+</html>
